@@ -1,0 +1,26 @@
+{
+    "julia": "1.10.12",
+    "threads": 10,
+    "rows": {
+        "fleet": {
+            "edges": 87584,
+            "median_ms": 36.73696517944336,
+            "with_columns_median_ms": 37.394046783447266,
+            "threads": 10,
+            "scheduler": "tbb"
+        },
+        "dag_1m": {
+            "edges": 7999400,
+            "median_ms": 65.46254549999999
+        },
+        "dag_100k": {
+            "edges": 799400,
+            "median_ms": 5.204802
+        },
+        "reprice": {
+            "edges": 794000,
+            "median_ms": 7.732146
+        }
+    },
+    "tbb": "2022.3.0"
+}

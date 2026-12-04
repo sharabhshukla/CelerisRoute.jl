@@ -45,16 +45,20 @@ mutable struct Pricer
     const vars::Dict{Int,Vector{JuMP.VariableRef}}
     const edges_of::Vector{Vector{Int}}     # per linked variable: edges that move it
     const lock::ReentrantLock
-    # :batch mode: the results of the current iteration, keyed by vessel, and
-    # the hash of every subproblem's reduced costs and bounds they belong to.
-    batch_key::UInt64
-    const batch::Dict{Int,Tuple{Vector{Int},VesselPriceResult}}
+    # :batch mode: per vessel, the reduced costs and forbidden edges it was
+    # last priced with, and the result.
+    const batch::Dict{Int,Tuple{Vector{Float64},Vector{Int},VesselPriceResult}}
     # Counters, and the submitted columns when `record` is set.
     callbacks::Int
     bounds::Int
     columns::Int
     interrupted::Int
     batch_refreshes::Int
+    # Seconds spent per stage, summed over callbacks.
+    read_seconds::Float64      # reduced costs and bounds through BlockDecomposition
+    price_seconds::Float64     # price(): Mᵀd̄, the native call and the result objects
+    native_seconds::Float64    # inside the native solve (part of price_seconds)
+    submit_seconds::Float64    # MOI.submit of columns and the dual bound
     const record::Bool
     const submitted::Vector{Tuple{Int,Vector{Pair{Tuple{Symbol,Tuple},Float64}}}}
 end
@@ -93,15 +97,18 @@ function CelerisRoute.ColunaPricer(fleet::PricingFleet, link::VariableLink; vari
         mode = :per_vessel
     end
     return Pricer(fleet, link, variables, vessel_of, mode, max_paths, time_limit, tolerance, model,
-                  Dict{Int,Vector{JuMP.VariableRef}}(), edges_of, ReentrantLock(), UInt64(0),
-                  Dict{Int,Tuple{Vector{Int},VesselPriceResult}}(), 0, 0, 0, 0, 0, record,
+                  Dict{Int,Vector{JuMP.VariableRef}}(), edges_of, ReentrantLock(),
+                  Dict{Int,Tuple{Vector{Float64},Vector{Int},VesselPriceResult}}(), 0, 0, 0, 0, 0,
+                  0.0, 0.0, 0.0, 0.0, record,
                   Tuple{Int,Vector{Pair{Tuple{Symbol,Tuple},Float64}}}[])
 end
 
 function Base.getproperty(p::Pricer, name::Symbol)
     name === :statistics && return (callbacks = getfield(p, :callbacks), bounds = getfield(p, :bounds),
         columns = getfield(p, :columns), interrupted = getfield(p, :interrupted),
-        batch_refreshes = getfield(p, :batch_refreshes))
+        batch_refreshes = getfield(p, :batch_refreshes), read_seconds = getfield(p, :read_seconds),
+        price_seconds = getfield(p, :price_seconds), native_seconds = getfield(p, :native_seconds),
+        submit_seconds = getfield(p, :submit_seconds))
     return getfield(p, name)
 end
 
@@ -190,14 +197,23 @@ function _callback(p::Pricer, vessel::Int, cbdata)
     model = _model(p, vessel)
     v = _vessel(p, BD.callback_spid(cbdata, model))
     refs = vessel_vars(p, v)
-    result = if p.mode === :batch
-        _batch_result(p, model, cbdata, v)
+    start = time_ns()
+    d̄ = Float64[BD.callback_reduced_cost(cbdata, x) for x in refs]
+    forbidden = _forbidden(p, refs, x -> BD.callback_ub(cbdata, x), x -> BD.callback_lb(cbdata, x))
+    read = time_ns()
+    lock(() -> p.read_seconds += (read - start) / 1e9, p.lock)
+    if p.mode === :batch
+        result = _batch_result(p, model, cbdata, v, d̄, forbidden)
     else
-        d̄ = Float64[BD.callback_reduced_cost(cbdata, x) for x in refs]
-        forbidden = _forbidden(p, refs, x -> BD.callback_ub(cbdata, x), x -> BD.callback_lb(cbdata, x))
-        _price(p, v, d̄, forbidden)
+        result = _price(p, v, d̄, forbidden)
+        lock(p.lock) do
+            p.price_seconds += (time_ns() - read) / 1e9
+            p.native_seconds += result.statistics.solve_time
+        end
     end
+    start = time_ns()
     _submit(p, model, cbdata, v, refs, result)
+    lock(() -> p.submit_seconds += (time_ns() - start) / 1e9, p.lock)
     return
 end
 
@@ -233,36 +249,38 @@ end
 
 # ------------------------------------------------------------------ batch mode
 
-# On the first callback of an iteration (detected by a change of the reduced
-# costs and bounds of any subproblem, not by a counter, because stabilisation
-# can price twice within one iteration), price every subproblem in parallel
-# tasks and cache the results; serve this and the following callbacks from it.
-function _batch_result(p::Pricer, model, cbdata, v::Int)
-    snapshot = try
-        subproblem_snapshot(p, model, cbdata)
-    catch error
-        @warn "CelerisRoute: reading Coluna internals failed ($(sprint(showerror, error))); " *
-              "switching to mode = :per_vessel."
-        p.mode = :per_vessel
-        refs = vessel_vars(p, v)
-        d̄ = Float64[BD.callback_reduced_cost(cbdata, x) for x in refs]
-        forbidden = _forbidden(p, refs, x -> BD.callback_ub(cbdata, x), x -> BD.callback_lb(cbdata, x))
-        return _price(p, v, d̄, forbidden)
-    end
-    key = hash(snapshot)
+# A vessel's result depends only on its own reduced costs and forbidden
+# edges. A callback whose subproblem still has the costs and bounds of the
+# cached result is served from the cache. Any other callback (the first of an
+# iteration, or a repeated pricing under stabilisation) reads every
+# subproblem and prices them all in parallel tasks. No iteration counter is
+# involved, so a misprice loop that prices twice within one iteration is safe.
+function _batch_result(p::Pricer, model, cbdata, v::Int, d̄, forbidden)
     lock(p.lock) do
-        if key != p.batch_key || !haskey(p.batch, v)
-            tasks = [Threads.@spawn (w, forbidden, _price(p, w, d̄, forbidden))
-                     for (w, (d̄, forbidden)) in snapshot]
-            empty!(p.batch)
-            for task in tasks
-                w, forbidden, result = fetch(task)
-                p.batch[w] = (forbidden, result)
-            end
-            p.batch_key = key
-            p.batch_refreshes += 1
+        cached = get(p.batch, v, nothing)
+        if cached !== nothing && cached[1] == d̄ && cached[2] == forbidden
+            return cached[3]
         end
-        return p.batch[v][2]
+        snapshot = try
+            subproblem_snapshot(p, model, cbdata)
+        catch error
+            @warn "CelerisRoute: reading Coluna internals failed ($(sprint(showerror, error))); " *
+                  "switching to mode = :per_vessel."
+            p.mode = :per_vessel
+            return _price(p, v, d̄, forbidden)
+        end
+        start = time_ns()
+        tasks = [Threads.@spawn (w, costs, removed, _price(p, w, costs, removed))
+                 for (w, (costs, removed)) in snapshot]
+        empty!(p.batch)
+        for task in tasks
+            w, costs, removed, result = fetch(task)
+            p.batch[w] = (costs, removed, result)
+            p.native_seconds += result.statistics.solve_time
+        end
+        p.price_seconds += (time_ns() - start) / 1e9
+        p.batch_refreshes += 1
+        return p.batch[v][3]
     end
 end
 

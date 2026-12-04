@@ -143,6 +143,7 @@ function edge_reduced_costs!(out::AbstractVector{Float64}, link::VariableLink, d
     # own dual update, which price_vessel cannot use (it takes edge costs).
     return mul!(out, transpose(link.M), d̄)
 end
+@doc (@doc edge_reduced_costs!)
 edge_reduced_costs(link::VariableLink, d̄) =
     edge_reduced_costs!(Vector{Float64}(undef, num_edges(link.network)), link, d̄)
 

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Until CelerisRoute_jll is registered, every job builds the C library from the
+# C++ repository (the ref below) with deps/build_local.jl, which also writes
+# the libcelerisroute_path preference the tests then use.
+env:
+  CELERISROUTE_REPOSITORY: sharabhshukla/CelerisRoute
+  CELERISROUTE_REF: julia-capi
+
+jobs:
+  test:
+    name: Julia ${{ matrix.julia }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        julia: ["1.10", "1"]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CELERISROUTE_REPOSITORY }}
+          ref: ${{ env.CELERISROUTE_REF }}
+          path: CelerisRoute-cpp
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Fetch Boost headers
+        shell: bash
+        run: |
+          python CelerisRoute-cpp/scripts/fetch_boost.py "$GITHUB_WORKSPACE/.deps/boost"
+          echo "BOOST_ROOT=$GITHUB_WORKSPACE/.deps/boost" >> "$GITHUB_ENV"
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia }}
+
+      - uses: julia-actions/cache@v2
+
+      - name: Build the C library
+        shell: bash
+        env:
+          CELERISROUTE_WITH_TBB: "OFF"
+        run: julia --color=yes deps/build_local.jl CelerisRoute-cpp
+
+      - name: Run the tests
+        shell: bash
+        run: julia --color=yes --project -e 'using Pkg; Pkg.test(; julia_args = `--threads=4`)'
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CELERISROUTE_REPOSITORY }}
+          ref: ${{ env.CELERISROUTE_REF }}
+          path: CelerisRoute-cpp
+
+      - name: Install Boost
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libboost-dev
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1"
+
+      - uses: julia-actions/cache@v2
+
+      - name: Build the C library
+        env:
+          CELERISROUTE_WITH_TBB: "OFF"
+        run: julia --color=yes deps/build_local.jl CelerisRoute-cpp --project=docs
+
+      - name: Build the documentation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          julia --color=yes --project=docs -e 'using Pkg; Pkg.develop(path = "."); Pkg.instantiate()'
+          julia --color=yes --project=docs docs/make.jl

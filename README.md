@@ -126,6 +126,46 @@ end
 
 The complete program is [`examples/fleet_pricing.jl`](examples/fleet_pricing.jl).
 
+## Branch-and-price with Coluna
+
+A solver-neutral layer turns subproblem variables into edge costs and paths
+back into variable values: a `VariableLink` is a sparse matrix `M` (variables ×
+edges), `price(fleet, vessel, d̄; link)` prices one vessel with the edge costs
+`Mᵀd̄` and returns columns carrying `M x` and a dual bound that is valid even
+after an interrupted search. Any framework, or a hand-written JuMP loop
+([`examples/neutral_cg.jl`](examples/neutral_cg.jl)), can use it.
+
+With `using Coluna, BlockDecomposition, JuMP`, a package extension makes it a
+pricing callback for [Coluna.jl](https://github.com/atoptima/Coluna.jl):
+
+```jl
+pricer = ColunaPricer(fleet, link;
+                      variables = v -> (arrive = arrive[v, :, :], routecost = routecost[v]),
+                      vessel_of = spid -> spid)
+for (v, sp) in enumerate(BlockDecomposition.getsubproblems(decomposition))
+    specify!(sp; lower_multiplicity = 0, upper_multiplicity = 1, solver = pricer[v])
+end
+optimize!(model)
+```
+
+The complete program is [`examples/coluna_vessel_routing.jl`](examples/coluna_vessel_routing.jl);
+the tests check branch-and-price against the compact arc-flow MILP.
+
+## Performance
+
+The same native code as the Python package, so the same speed. On identical
+instances (the Python package's own benchmark generators), Intel Core Ultra 7
+255H, medians:
+
+| task | size | Python | Julia |
+|---|---|---:|---:|
+| Shortest path on a DAG | 100,002 vertices, 799,400 edges | 5.6 ms | 5.2 ms |
+| Shortest path on a DAG | 1,000,002 vertices, 7,999,400 edges | 66 ms | 65 ms |
+| Re-price with new duals (DAG) | 100,002 vertices, 794,000 edges, 200 master rows | 8.0 ms | 7.7 ms |
+| Price a fleet of 125 vessels (RCSP, 10 threads) | 22,501 vertices, 87,584 edges | 38 ms | 37 ms |
+
+See [`benchmark/`](benchmark) and the performance page of the documentation.
+
 ## Examples
 
 Plain scripts that read from top to bottom, in [`examples/`](examples). Run
@@ -139,9 +179,11 @@ them with `julia --project=examples examples/<name>.jl` after
 | [`vessel_routing.jl`](examples/vessel_routing.jl) | a `(day, port, cargo)` network with a fuel tank |
 | [`column_generation.jl`](examples/column_generation.jl) | a full column-generation loop with a JuMP + HiGHS master |
 | [`fleet_pricing.jl`](examples/fleet_pricing.jl) | twelve different vessels priced in one call |
+| [`neutral_cg.jl`](examples/neutral_cg.jl) | column generation through `VariableLink` and `price` only |
+| [`coluna_vessel_routing.jl`](examples/coluna_vessel_routing.jl) | branch-and-price with Coluna |
 
-Each one prints the same numbers as its Python counterpart; the test suite
-checks that.
+The first five print the same numbers as their Python counterparts; the test
+suite checks that.
 
 ## Project layout
 
@@ -152,10 +194,14 @@ src/                Julia package
   graph.jl          Graph, Network, solve
   pricing.jl        PricingEngine, BatchPricingEngine
   fleet.jl          PricingFleet, IndexedDuals, FleetResult
+  neutral.jl        VariableLink, price(fleet, vessel, d̄)
+  coluna.jl         the ColunaPricer entry point
+ext/                CelerisRouteColunaExt, the Coluna integration
 test/               test suite, including brute-force references and parity
 examples/           runnable scripts
 deps/               local build script and the BinaryBuilder recipe
-docs/               documentation
+benchmark/          Julia and Python timings on identical instances
+docs/               documentation (Documenter.jl)
 ```
 
 ## Development
@@ -171,8 +217,9 @@ julia --project -e 'using Pkg; Pkg.test(; julia_args = `--threads=4`)'
   day, into the state. A cycle is reported with the vertices involved.
 - Resources are cumulative with an upper bound. Time windows usually belong in
   the state space.
-- `num_constraints` and `shape` are not exported, because JuMP exports the same
-  names; use `engine.num_constraints` and `size(states)`.
+- `num_constraints`, `shape` and `num_variables` are not exported, because
+  JuMP exports the same names; use `engine.num_constraints`, `size(states)` and
+  `length(link)`.
 - The API may still change before 1.0.
 
 ## License
