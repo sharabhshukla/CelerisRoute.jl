@@ -1,0 +1,7 @@
+name = "CelerisRoute"
+uuid = "4b0d049b-e5c1-4714-a87a-8274559d33e2"
+authors = ["Sharabh Shukla <sharabh2019@gmail.com>"]
+version = "0.1.0"
+
+[compat]
+julia = "1.10"

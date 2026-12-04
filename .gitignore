@@ -1,0 +1,25 @@
+# Julia generated files
+Manifest.toml
+
+# IDE files
+.idea/
+*.iml
+
+# Build artifacts
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Local library path set by deps/build_local.jl
+LocalPreferences.toml
+
+# Build output
+/deps/build/
+/deps/usr/
+/deps/yggdrasil/C/CelerisRoute/build/
+/deps/yggdrasil/C/CelerisRoute/products/
+/docs/build/
