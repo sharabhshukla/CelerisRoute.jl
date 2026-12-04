@@ -42,9 +42,19 @@ Each phase ends with green tests and a commit.
   solution; the fleet example matches Python line for line. README modelled on
   the Python one; `test/test_readme.jl` runs its code blocks.
 
+- **Phase 5: the solver-neutral layer** (`src/neutral.jl`): `VariableLink`
+  (`link!`, `add_variable!`, `finalize!`, `matrix`, `keys`, `variable_index`,
+  `edge_reduced_costs`, `variable_values`) and
+  `price(fleet, vessel, d̄; link, forbidden_edges, max_paths, negative_only,
+  tolerance, time_limit, exclude_fixed)` returning a `VesselPriceResult` with
+  `status`, `exact`, `best_reduced_cost`, `lower_bound` and columns carrying
+  `values = M x_P`. Tested against brute force with random links and duals, on
+  interrupted searches and from parallel tasks. `examples/neutral_cg.jl` is a
+  hand-written column-generation loop on a JuMP master using only this layer;
+  it reaches the same optimum (1061) as `column_generation.jl`.
+
 ## Next
 
-- Phase 5: solver-neutral layer (`VariableLink`, `price(fleet, vessel, d̄)`).
 - Phase 6: Coluna extension.
 - Phase 7: benchmarks, Documenter site, CI.
 
@@ -114,6 +124,16 @@ Each phase ends with green tests and a commit.
 - **`Network.solve(...; max_paths = k)`** exists in Julia (DAG only, returns a
   vector of solutions) although Python's `Network.solve` has no `max_paths`;
   the C ABI uses the core's `solve_dag_k_best`.
+- **`c̄ = Mᵀ d̄` is computed in Julia** with `mul!(c̄, transpose(M), d̄)`, a
+  gather of one sparse dot product per edge. Measured on 794,000 edges with
+  two linked variables each (one thread): 1.7 ms; the scatter through an
+  explicit transpose took 5.0 ms; the C++ fleet's dual update on the same
+  matrix 1.3 ms. The C++ path is not usable as it is: `price_vessel` takes
+  caller-supplied edge costs, so it would need a second fleet and another ABI
+  entry to save 0.4 ms per callback.
+- **`price(fleet, vessel, ...)` takes the vessel's position**, like Python's
+  `PricingFleet.price_vessel`; ids can be integers too, so `index_of` maps
+  ids to positions.
 - **Garbage collection during native calls.** Long calls use
   `@ccall gc_safe = true` on Julia 1.12 and later. On 1.10 and 1.11 a plain
   `@ccall` is used: garbage collection triggered on another thread waits until

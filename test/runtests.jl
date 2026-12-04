@@ -9,7 +9,7 @@ include("reference.jl")
 
 # Run a subset with `Pkg.test(test_args = ["graph", "dag"])`.
 const SUITES = ["states", "graph", "dag", "rcsp", "pricing", "batch", "fleet", "guarantees",
-                "allocations", "library", "examples", "readme"]
+                "allocations", "library", "examples", "readme", "neutral"]
 const SELECTED = isempty(ARGS) ? SUITES : ARGS
 
 @testset "CelerisRoute" begin

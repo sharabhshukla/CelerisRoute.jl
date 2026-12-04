@@ -43,7 +43,7 @@ function run_example(name)
 end
 
 @testset "examples and parity with Python" begin
-    @test sort([splitext(f)[1] for f in readdir(EXAMPLES) if endswith(f, ".jl")]) ⊇ sort(collect(keys(CHECKED)))
+    @test Set(splitext(f)[1] for f in readdir(EXAMPLES) if endswith(f, ".jl")) ⊇ keys(CHECKED)
     @testset "$name" for name in sort(collect(keys(CHECKED)))
         julia = lines_starting(run_example(name), CHECKED[name])
         python = lines_starting(read(joinpath(PARITY, "$name.python.txt"), String), CHECKED[name])
@@ -54,4 +54,12 @@ end
             @test setdiff(words(j), ["true", "false", "symbol"]) == setdiff(words(p), ["true", "false"])
         end
     end
+end
+
+@testset "neutral_cg reaches the column-generation optimum" begin
+    output = run_example("neutral_cg")
+    # The same planning problem as column_generation, through VariableLink and
+    # price only: the same LP optimum as the Python and Julia examples.
+    python = lines_starting(read(joinpath(PARITY, "column_generation.python.txt"), String), ["LP optimum:"])
+    @test numbers(only(lines_starting(output, ["LP optimum:"])))[1] == numbers(only(python))[1]
 end

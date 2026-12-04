@@ -33,12 +33,15 @@ export IndexedDuals, PortTimeProductDuals, PricingFleet, FleetResult, FleetColum
        is_prepared, reachable, memory, statuses, interrupted, all_priced_exactly, best_reduced_cost,
        converged, num_columns, columns, columns_of, coefficient_matrix, original_costs, row_of,
        flatten, matrix
+export VariableLink, link!, add_variable!, finalize!, variable_index, edge_reduced_costs,
+       edge_reduced_costs!, variable_values, VesselColumn, VesselPriceResult
 export tbb_available, tbb_version
 
 # Not exported because JuMP exports the same names, and a package used next to
 # JuMP must not make them ambiguous: `shape` (use `size(states)`) and
 # `num_constraints` (use `engine.num_constraints`), both reachable as
-# `CelerisRoute.shape` and `CelerisRoute.num_constraints`.
+# `CelerisRoute.shape` and `CelerisRoute.num_constraints`. Likewise
+# `num_variables` of a VariableLink (use `length(link)`).
 
 include("errors.jl")
 include("library.jl")
@@ -49,6 +52,7 @@ include("results.jl")
 include("graph.jl")
 include("pricing.jl")
 include("fleet.jl")
+include("neutral.jl")
 
 """
     tbb_available() -> Bool
