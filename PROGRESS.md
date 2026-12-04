@@ -8,9 +8,105 @@ Each phase ends with green tests and a commit.
 
 - **Phase 0: reading.** Notes on where the sources differ from the prompt are
   in [docs/src/notes/reading.md](docs/src/notes/reading.md).
+- **Phase 1: C ABI and `price_vessel`** in the C++ repository, branch
+  `julia-capi` (commit `a49e398`): `cpp/include/celerisroute/c_api.h`,
+  `cpp/bindings/c_api.cpp`, `PricingFleet::price_vessel`, the CMake option
+  `CELERISROUTE_BUILD_CAPI`, end-to-end C tests (`cpp/tests/test_c_api.cpp`),
+  Python `PricingFleet.price_vessel` with brute-force tests
+  (`tests/test_price_vessel.py`), a CI workflow (`.github/workflows/c_api.yml`)
+  and docs. Python suite: 450 passed (421 before, 29 new).
+- **Phase 2: binary distribution.**
+  - Library loading (`src/library.jl`): the preference `libcelerisroute_path`
+    first, then `CelerisRoute_jll` when installed. Every C function is called
+    through an address looked up once in `__init__`; `cr_abi_version()` is
+    checked on load and a mismatch stops loading with instructions.
+  - `deps/build_local.jl /path/to/CelerisRoute` builds the C library with CMake,
+    runs its tests and writes `LocalPreferences.toml`.
+  - `deps/yggdrasil/C/CelerisRoute/build_tarballs.jl`: built locally for
+    `x86_64-linux-gnu-cxx11` with GCC 10.2.0 (BinaryBuilder 0.6 on Julia 1.7);
+    the resulting library loads, passes the ABI check and solves the README
+    example.
+- **Phase 3: the Julia API** (`src/`), mirroring the Python package, and the
+  ported test suite (`test/`): states, graph, dag, rcsp, pricing, batch, fleet
+  (including cancellation from another thread and time limits), sign
+  conventions against a JuMP + HiGHS master, allocations, library loading.
+  72,470 checks pass on Julia 1.10.12 and 1.13.2 with `--threads=4`.
 
 ## Next
 
-- Phase 1: C ABI and `price_vessel` in the C++ repo (branch `julia-capi`).
+- Phase 4: examples and parity with Python.
+- Phase 5: solver-neutral layer (`VariableLink`, `price(fleet, vessel, d̄)`).
+- Phase 6: Coluna extension.
+- Phase 7: benchmarks, Documenter site, CI.
+
+## Remaining steps outside this repository
+
+- **Push the C++ branch and tag a release.** `julia-capi` exists only locally
+  in `~/IdeaProjects/CelerisRoute`. After review, merge it and tag a release
+  (for example `v0.2.0`); then set `RELEASE_COMMIT` in `build_tarballs.jl` to
+  the tagged commit.
+- **Yggdrasil PR.** Copy `deps/yggdrasil/C/CelerisRoute/build_tarballs.jl` to
+  `C/CelerisRoute/build_tarballs.jl` in a fork of JuliaPackaging/Yggdrasil,
+  remove the `CELERISROUTE_SOURCE` branch (Yggdrasil wants a `GitSource`
+  only), and open the PR. Yggdrasil builds every platform in its CI; locally
+  only `x86_64-linux-gnu-cxx11` was built.
+- **Depend on the JLL.** Once `CelerisRoute_jll` is registered, add it to
+  `[deps]` with a `[compat]` pin on the matching version, and replace the
+  dynamic lookup in `_find_library` by `using CelerisRoute_jll`.
+- **Register CelerisRoute.jl** in the General registry (JuliaRegistrator).
 
 ## Decisions
+
+- **Environment compiler.** The shell exports `CXX=icpx` (Intel oneAPI),
+  whose default `-fp-model=fast` breaks one exactness test of the C++ core by
+  one ulp on an unchanged checkout. Everything here is built with GCC;
+  `deps/build_local.jl` refuses Intel compilers and falls back to `g++`.
+- **The JLL is not yet a hard dependency.** `CelerisRoute_jll` does not exist
+  in any registry, and a `[deps]` entry Pkg cannot resolve would make the
+  package uninstallable. Until registration, `_find_library` loads the JLL by
+  its UUID (`c2bfaf4a-8451-5ecc-9e1c-bfc2f7ee0b07`, computed by BinaryBuilder)
+  when it is installed, and otherwise requires the preference. Switching to a
+  hard dependency is a three-line change (see above).
+- **BinaryBuilder runs on Julia 1.7.** On Julia 1.10.12, Pkg's `fixup_ext!`
+  calls `abspath(nothing)` while BinaryBuilder installs cross-platform
+  dependencies; Yggdrasil itself runs BinaryBuilder on Julia 1.7, which works.
+- **Errors.** Plain bad input throws Julia's `ArgumentError` (the C ABI's
+  `CR_ERR_INVALID_ARGUMENT`); library-specific errors are subtypes of
+  `CelerisRouteError`: `InvalidStateError`, `CyclicGraphError` (with the
+  witness cycle, as Python's `CyclicGraphError`), `BatchPricingError`,
+  `NotImplementedError`, `ConfigurationError` (the prompt's "infeasible
+  configuration", such as `:tbb` without oneTBB) and `NativeError`.
+- **Results are copied out of native handles.** The C ABI returns pointers
+  into result handles so a caller can wrap them without copying. The Julia
+  side copies them (shifting ids to 1-based anyway) and frees the handle at
+  once, so no Julia array ever points into freed memory. The cost is linear in
+  the result size; `test_allocations.jl` shows a re-price allocates 0.8 KiB on
+  a 72-edge network and 2.4 KiB on a 318,000-edge one.
+- **Names not exported.** `num_constraints` and `shape` are exported by JuMP
+  too; exporting them would make both ambiguous for every user who loads JuMP
+  (and the Coluna path always does). They are available as
+  `CelerisRoute.num_constraints` / `engine.num_constraints` and
+  `CelerisRoute.shape` / `size(states)`. The same will apply to
+  `num_variables` of the solver-neutral layer.
+- **Resources are reported in declaration order.** Python reports them in the
+  native column order (the order edges first used them), which is invisible
+  there because dicts compare without order. Julia's `NamedTuple`s compare
+  with order, so `resources`, `Solution.resources`, `Column.resources` and the
+  columns of `FleetResult.resources` follow the order of `add_resource!`. A
+  matrix of per-vessel `resource_limits` also uses that order.
+- **1-based everywhere.** State ids are the Python ids plus one. Vertex, edge,
+  row and vessel indices are 1-based; `FleetResult.column_ptr`, `edge_ptr` and
+  `coefficient_ptr` are 1-based like `SparseMatrixCSC.colptr`, so
+  `coefficient_matrix` is built from them directly. `IndexedDuals` uses row
+  `0` for "no row" (Python: `-1`).
+- **`PortTimeProductDuals` rows are column-major** (`LinearIndices(shape)`),
+  so a Julia array of size `shape` can be passed as duals as it is; Python
+  numbers them in C order for the same reason.
+- **`Network.solve(...; max_paths = k)`** exists in Julia (DAG only, returns a
+  vector of solutions) although Python's `Network.solve` has no `max_paths`;
+  the C ABI uses the core's `solve_dag_k_best`.
+- **Garbage collection during native calls.** Long calls use
+  `@ccall gc_safe = true` on Julia 1.12 and later. On 1.10 and 1.11 a plain
+  `@ccall` is used: garbage collection triggered on another thread waits until
+  the solve returns. `cancel!` itself does not allocate, so a canceller task
+  that only spins on `cancel!` works on every version (tested).
