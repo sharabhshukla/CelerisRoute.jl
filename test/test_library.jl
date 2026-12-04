@@ -15,4 +15,9 @@
     @test_throws ArgumentError Graph(num_vertices = 2^33)
     @test CyclicGraphError <: CelerisRouteError && NotImplementedError <: CelerisRouteError
     @test sprint(showerror, NotImplementedError("x")) == "NotImplementedError: x"
+    # Without Coluna loaded, ColunaPricer says what to load.
+    if Base.get_extension(CelerisRoute, :CelerisRouteColunaExt) === nothing
+        error = try ColunaPricer(nothing, nothing; variables = identity) catch e; e end
+        @test error isa ErrorException && occursin("Coluna", error.msg)
+    end
 end

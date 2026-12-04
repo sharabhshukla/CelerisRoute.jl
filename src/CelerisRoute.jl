@@ -35,6 +35,7 @@ export IndexedDuals, PortTimeProductDuals, PricingFleet, FleetResult, FleetColum
        flatten, matrix
 export VariableLink, link!, add_variable!, finalize!, variable_index, edge_reduced_costs,
        edge_reduced_costs!, variable_values, VesselColumn, VesselPriceResult
+export ColunaPricer
 export tbb_available, tbb_version
 
 # Not exported because JuMP exports the same names, and a package used next to
@@ -53,6 +54,7 @@ include("graph.jl")
 include("pricing.jl")
 include("fleet.jl")
 include("neutral.jl")
+include("coluna.jl")
 
 """
     tbb_available() -> Bool

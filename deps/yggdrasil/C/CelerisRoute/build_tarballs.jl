@@ -78,7 +78,7 @@ dependencies = [
                            uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae")),
 ]
 
-# GCC 10 compiles the core (checked: GCC 10.2.0 for x86_64-linux-gnu-cxx11);
-# see PROGRESS.md of CelerisRoute.jl for the versions tried.
+# GCC 10 is the oldest GCC that compiles the core: GCC 9.1 has no <span>,
+# GCC 10.2 builds it (both tried for x86_64-linux-gnu-cxx11).
 build_tarballs(ARGS, name, version, sources, script, platforms, products, dependencies;
                julia_compat = "1.10", preferred_gcc_version = v"10")

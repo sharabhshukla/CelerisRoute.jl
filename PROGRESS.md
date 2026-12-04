@@ -53,9 +53,24 @@ Each phase ends with green tests and a commit.
   hand-written column-generation loop on a JuMP master using only this layer;
   it reaches the same optimum (1061) as `column_generation.jl`.
 
+- **Phase 6: the Coluna extension** (`ext/CelerisRouteColunaExt/`), loaded
+  with Coluna, BlockDecomposition, JuMP and MathOptInterface; the core exports
+  a `ColunaPricer` stub that says what to load. Every fact of section 9.1 was
+  verified against Coluna 0.8.2 (`docs/src/notes/reading.md`). `:per_vessel`
+  mode uses only BlockDecomposition's public callback API; `:batch` mode reads
+  the internals isolated in `coluna_internals.jl` (with a version check and a
+  fallback). Tests (`test/test_coluna.jl`): optimum equal to the compact
+  arc-flow MILP on six random instances; batch mode equal to per-vessel mode
+  in objective and in the exact set of submitted columns; interrupted pricing
+  (`time_limit = 0`) gives a valid run whose bound never exceeds the optimum;
+  a variable fixed to 0 forbids its edges (equal to the MILP with the same
+  fix); a positive lower bound throws; stabilisation (`colgen_stabilization =
+  1.0`) reaches the same optimum; identical vessels as one subproblem with
+  `upper_multiplicity = 2`. `examples/coluna_vessel_routing.jl` reaches 125,
+  the compact MILP's optimum. Passes on Julia 1.10 and 1.13.
+
 ## Next
 
-- Phase 6: Coluna extension.
 - Phase 7: benchmarks, Documenter site, CI.
 
 ## Remaining steps outside this repository
@@ -134,6 +149,28 @@ Each phase ends with green tests and a commit.
 - **`price(fleet, vessel, ...)` takes the vessel's position**, like Python's
   `PricingFleet.price_vessel`; ids can be integers too, so `index_of` maps
   ids to positions.
+- **ColunaPricer submits every column the search returns**, not only those
+  with a negative subproblem reduced cost (the prompt's step 5). Coluna adds
+  the convexity duals itself and keeps a column only when its master reduced
+  cost is negative (`push_in_set!`); a column with a positive subproblem cost
+  can still improve when a lower-multiplicity row has a positive dual.
+  Submitting the best column also makes the subproblem's status `OPTIMAL`
+  (primal and dual bound meet) instead of `OTHER_LIMIT`.
+- **A vessel without any path submits the dual bound 0, not +Inf.** Coluna
+  0.8 turns "no column and bound +Inf" into an infeasible subproblem and ends
+  the node, even with `lower_multiplicity = 0` (a `TODO` in its source).
+  0 is a valid lower bound on the minimum over an empty set.
+- **`vessel_of` receives the axis value.** `BD.callback_spid` returns a
+  `BlockDecomposition.AxisId`; the pricer unwraps it, so `vessel_of = spid -> spid`
+  works for `@axis(vessels, 1:n)`.
+- **Bounds of subproblem variables.** A variable whose current upper bound is
+  0 forbids every edge that moves it; a positive lower bound throws. Other
+  bounds (an upper bound of 1 on a variable a path could move twice) are not
+  expressible as removed edges and are not enforced; Coluna 0.8 branches by
+  adding master constraints, which reach the pricer through the reduced costs.
+- **Coluna has no `MOI.Silent`**; the tests redirect its log instead.
+- **GCC 10 is the minimum.** GCC 9.1 fails on `<span>`; GCC 10.2 builds the
+  library (BinaryBuilder, x86_64-linux-gnu).
 - **Garbage collection during native calls.** Long calls use
   `@ccall gc_safe = true` on Julia 1.12 and later. On 1.10 and 1.11 a plain
   `@ccall` is used: garbage collection triggered on another thread waits until

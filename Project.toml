@@ -9,7 +9,20 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Preferences = "21216c6a-2e73-6563-6e65-726566657250"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
+[weakdeps]
+BlockDecomposition = "6cde8614-403a-11e9-12f1-c10d0f0caca0"
+Coluna = "88b4ec78-b192-11e8-04aa-4d367dd96a64"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+MathOptInterface = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+
+[extensions]
+CelerisRouteColunaExt = ["Coluna", "BlockDecomposition", "JuMP", "MathOptInterface"]
+
 [compat]
+BlockDecomposition = "1.15"
+Coluna = "0.8"
+JuMP = "1"
+MathOptInterface = "1"
 Libdl = "1"
 LinearAlgebra = "1"
 Preferences = "1.4"
