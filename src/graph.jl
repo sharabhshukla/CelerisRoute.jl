@@ -433,7 +433,7 @@ function decode(n::Network, vertex::Integer)
 end
 
 Base.show(io::IO, n::Network) = print(io, "Network(num_vertices=", n.num_vertices, ", num_edges=",
-    n.num_edges, ", acyclic=", n.acyclic, ", resources=", n.columns, ")")
+    n.num_edges, ", acyclic=", n.acyclic, ", resources=[", join(repr.(n.columns), ", "), "])")
 
 """
     with_costs(network, costs) -> Network

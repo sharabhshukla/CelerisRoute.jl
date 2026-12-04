@@ -1,0 +1,7 @@
+Network(num_vertices=8, num_edges=11, acyclic=True, resources=[])
+status: optimal
+cost:   730.0
+route:  Lisbon -> Madrid -> Lyon -> Zurich -> Berlin
+Paris to Zurich: unreachable
+still acyclic? False
+cycle found:   Bordeaux -> Lyon -> Zurich -> Berlin -> Lisbon -> Porto -> Madrid

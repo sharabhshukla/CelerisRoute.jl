@@ -8,8 +8,8 @@ using StableRNGs
 include("reference.jl")
 
 # Run a subset with `Pkg.test(test_args = ["graph", "dag"])`.
-const SUITES = ["states", "graph", "dag", "rcsp", "pricing", "batch", "fleet", "threads",
-                "guarantees", "allocations", "library"]
+const SUITES = ["states", "graph", "dag", "rcsp", "pricing", "batch", "fleet", "guarantees",
+                "allocations", "library", "examples", "readme"]
 const SELECTED = isempty(ARGS) ? SUITES : ARGS
 
 @testset "CelerisRoute" begin

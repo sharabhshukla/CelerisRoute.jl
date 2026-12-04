@@ -1,0 +1,8 @@
+cheapest route, limits ignored
+  route: Lisbon -> Madrid -> Lyon -> Zurich -> Berlin
+  cost:  730.0  uses: {'hours': 32.0, 'tolls': 3.0}
+cheapest route within 34 hours and 2 toll legs
+  route: Lisbon -> Porto -> Bordeaux -> Lyon -> Zurich -> Berlin
+  cost:  770.0  uses: {'hours': 34.0, 'tolls': 2.0}
+  labels created by the search: 8
+with only 28 hours: infeasible

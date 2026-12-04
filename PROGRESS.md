@@ -32,9 +32,18 @@ Each phase ends with green tests and a commit.
   conventions against a JuMP + HiGHS master, allocations, library loading.
   72,470 checks pass on Julia 1.10.12 and 1.13.2 with `--threads=4`.
 
+- **Phase 4: examples and parity.** The five Python examples are ported to
+  `examples/*.jl` (JuMP + HiGHS masters instead of SciPy). `test/test_examples.jl`
+  runs each and compares the numbers and words of its deterministic lines with
+  the Python output recorded in `test/parity/` (`record.sh` regenerates it;
+  Python was available here, so the files are real Python runs). The
+  three-vessel column-generation example reaches the same optimum (1061) with
+  Aurora's and Borealis's routes swapped, a different but equally optimal dual
+  solution; the fleet example matches Python line for line. README modelled on
+  the Python one; `test/test_readme.jl` runs its code blocks.
+
 ## Next
 
-- Phase 4: examples and parity with Python.
 - Phase 5: solver-neutral layer (`VariableLink`, `price(fleet, vessel, d̄)`).
 - Phase 6: Coluna extension.
 - Phase 7: benchmarks, Documenter site, CI.

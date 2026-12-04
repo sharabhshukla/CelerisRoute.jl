@@ -1,0 +1,38 @@
+Network(num_vertices=240, num_edges=844, acyclic=True, resources=['fuel'])
+PricingFleet(vessels=12, algorithm='rcsp', scheduler='tbb', threads=10, cost_update='shared_sparse', num_constraints=31)
+
+round  columns  master cost  new routes  pricing
+    1       19      7300.00          12    4.85 ms
+    2       31      6399.00          12    0.91 ms
+    3       43      5545.00          12    0.59 ms
+    4       55      5348.50          12    0.34 ms
+    5       67      5196.50          10    0.39 ms
+    6       77      4953.00          10    0.51 ms
+    7       87      4749.00           6    0.32 ms
+    8       93      4689.00           6    0.25 ms
+    9       99      4646.00           6    0.40 ms
+   10      105      4646.00           6    1.04 ms
+   11      111      4646.00           6    0.37 ms
+   12      117      4646.00           2    0.94 ms
+   13      119      4637.00           2    1.37 ms
+   14      121      4637.00           4    0.86 ms
+   15      125      4637.00           4    1.14 ms
+   16      129      4637.00           0    0.80 ms
+
+LP optimum: 4637.00 with 110 generated routes
+Integer plan from these routes: 4637.00
+
+nobody delivers to Rotterdam in days 19-21: penalty 500
+nobody delivers to Rotterdam in days 22-24: penalty 500
+nobody delivers to Rotterdam in days 25-27: penalty 500
+vessel 03 from Dubai     cost  353, 24 of 26 days at sea, delivers to Rotterdam (day 17)
+vessel 04 from Singapore cost  233, 14 of 14 days at sea, delivers to Singapore (day 25)
+vessel 09 from Dubai     cost  353, 24 of 26 days at sea, delivers to Rotterdam (day 15)
+vessel 10 from Singapore cost  233, 14 of 14 days at sea, delivers to Singapore (day 22)
+vessel 06 from Dubai     cost  263, 14 of 26 days at sea, delivers to Singapore (day 19)
+vessel 02 from Mumbai    cost  268, 12 of 20 days at sea, delivers to Mumbai (day 10), Mumbai (day 18)
+vessel 08 from Mumbai    cost  340, 20 of 20 days at sea, delivers to Singapore (day 15), Mumbai (day 27)
+vessel 07 from Dubai     cost  253, 12 of 14 days at sea, delivers to Mumbai (day 6), Mumbai (day 15)
+vessel 11 from Mumbai    cost  340, 20 of 20 days at sea, delivers to Singapore (day 12), Mumbai (day 24)
+vessel 05 from Mumbai    cost  268, 12 of 20 days at sea, delivers to Mumbai (day 9), Mumbai (day 21)
+vessel 01 from Dubai     cost  233, 14 of 14 days at sea, delivers to Singapore (day 10)

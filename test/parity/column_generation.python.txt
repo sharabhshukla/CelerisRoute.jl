@@ -1,0 +1,30 @@
+round  columns  master cost  new routes
+    1        5      1900.00           3
+    2        8      1485.00           3
+    3       11      1070.00           2
+    4       13      1061.00           2
+    5       15      1061.00           0
+
+LP optimum: 1061.00 with 10 generated routes
+Integer plan: 1061.00
+
+Nobody delivers to Mumbai in days 4-8: penalty 300
+Calypso: cost 193, 14 days at sea
+  day 12  sail Singapore -> Dubai (empty), arrive on day 19
+  day 19  load in Dubai
+  day 20  sail Dubai -> Singapore (full), arrive on day 27
+  day 27  deliver in Singapore
+Borealis: cost 285, 20 days at sea
+  day  2  load in Dubai
+  day  3  sail Dubai -> Singapore (full), arrive on day 10
+  day 10  deliver in Singapore
+  day 11  sail Singapore -> Dubai (empty), arrive on day 18
+  day 18  load in Dubai
+  day 19  sail Dubai -> Mumbai (full), arrive on day 22
+  day 22  deliver in Mumbai
+  day 27  sail Mumbai -> Dubai (empty), arrive on day 30
+Aurora: cost 283, 24 days at sea
+  day  4  load in Dubai
+  day  5  sail Dubai -> Rotterdam (full), arrive on day 17
+  day 17  deliver in Rotterdam
+  day 18  sail Rotterdam -> Dubai (empty), arrive on day 30

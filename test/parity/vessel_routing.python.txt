@@ -1,0 +1,21 @@
+Network(num_vertices=240, num_edges=844, acyclic=True, resources=['fuel'])
+
+Best voyage with unlimited fuel: profit 127, 24 days at sea
+  day  1  load in Dubai
+  day  2  sail Dubai -> Rotterdam (full), arrive on day 14
+  day 17  sell in Rotterdam
+  day 18  sail Rotterdam -> Dubai (empty), arrive on day 30
+
+Best voyage on one tank (20 days at sea): profit 85, 18 days at sea
+  day  6  load in Dubai
+  day  7  sail Dubai -> Mumbai (full), arrive on day 10
+  day 10  sell in Mumbai
+  day 11  sail Mumbai -> Dubai (empty), arrive on day 14
+  day 14  load in Dubai
+  day 15  sail Dubai -> Mumbai (full), arrive on day 18
+  day 18  sell in Mumbai
+  day 19  sail Mumbai -> Dubai (empty), arrive on day 22
+  day 22  load in Dubai
+  day 23  sail Dubai -> Mumbai (full), arrive on day 26
+  day 26  sell in Mumbai
+  day 27  sail Mumbai -> Dubai (empty), arrive on day 30
