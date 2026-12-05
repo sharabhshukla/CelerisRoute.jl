@@ -1,5 +1,8 @@
 # CelerisRoute.jl
 
+[![CI](https://github.com/sharabhshukla/CelerisRoute.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/sharabhshukla/CelerisRoute.jl/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://sharabhshukla.github.io/CelerisRoute.jl/dev/)
+
 **Fast shortest paths on state-space DAGs, built for the pricing step of column
 generation.** The Julia front end of the [CelerisRoute](https://github.com/sharabhshukla/CelerisRoute)
 C++20 core, with the same API as the Python package and a branch-and-price
