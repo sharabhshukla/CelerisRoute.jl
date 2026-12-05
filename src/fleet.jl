@@ -1015,7 +1015,7 @@ remains usable.
 function solve(f::PricingFleet; max_paths_per_vessel::Integer = 1, negative_only::Bool = true,
                tolerance::Real = 1e-9, time_limit = nothing)
     k, tol, limit = _solve_arguments(f, max_paths_per_vessel, tolerance, time_limit)
-    start = time()
+    start = time_ns()
     out = Ref{Ptr{Cvoid}}(C_NULL)
     GC.@preserve f @cr long cr_fleet_solve(_handle(f)::Ptr{Cvoid}, k::UInt32,
         Int32(negative_only)::Int32, tol::Cdouble, limit::Cdouble, out::Ref{Ptr{Cvoid}})::Int32
@@ -1033,7 +1033,7 @@ function price(f::PricingFleet, duals; max_paths_per_vessel::Integer = 1, negati
                tolerance::Real = 1e-9, time_limit = nothing)
     k, tol, limit = _solve_arguments(f, max_paths_per_vessel, tolerance, time_limit)
     π = _fleet_duals(f, duals)
-    start = time()
+    start = time_ns()
     out = Ref{Ptr{Cvoid}}(C_NULL)
     GC.@preserve f π @cr long cr_fleet_price(_handle(f)::Ptr{Cvoid}, π::Ptr{Cdouble},
         Csize_t(length(π))::Csize_t, k::UInt32, Int32(negative_only)::Int32, tol::Cdouble,
@@ -1072,7 +1072,7 @@ function _fleet_array(handle::Ptr{Cvoid}, ::Type{T}, call) where {T}
     return data, len
 end
 
-function _fleet_result(f::PricingFleet, handle::Ptr{Cvoid}, start::Float64, tolerance::Float64)
+function _fleet_result(f::PricingFleet, handle::Ptr{Cvoid}, start::UInt64, tolerance::Float64)
     info = Ref{CFleetResultInfo}()
     @cr cr_fleet_result_info_get(handle::Ptr{Cvoid}, info::Ref{CFleetResultInfo})::Int32
     status = _copy_array(Int8, _fleet_array(handle, Int8, (h, d, l) ->
@@ -1110,7 +1110,7 @@ function _fleet_result(f::PricingFleet, handle::Ptr{Cvoid}, start::Float64, tole
     resources = permutedims(reshape(flat, R, length(reduced)))[:, f.network.native]
     x = info[]
     statistics = FleetStatistics(f.algorithm, f.scheduler, x.threads, x.update_seconds,
-        x.solve_seconds, x.assemble_seconds, time() - start, x.labels.solve_seconds,
+        x.solve_seconds, x.assemble_seconds, (time_ns() - start) / 1e9, x.labels.solve_seconds,
         x.labels.labels_created, x.labels.labels_extended, x.labels.labels_dominated,
         x.labels.labels_infeasible, x.labels.max_active_labels, x.labels.pareto_labels)
     return FleetResult(f.network, f.num_constraints, f.exact, ids, sources, status, best, seconds,

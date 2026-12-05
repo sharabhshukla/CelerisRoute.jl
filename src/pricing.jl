@@ -249,7 +249,7 @@ function solve(e::PricingEngine, duals; max_paths::Integer = 1, negative_only::B
     k = _check_max_paths(max_paths)
     k > 1 && e.algorithm === :rcsp && throw(_multiple_paths_unsupported())
     tol = _check_tolerance(tolerance)
-    start = time()
+    start = time_ns()
     out = Ref{Ptr{Cvoid}}(C_NULL)
     GC.@preserve e π @cr long cr_engine_solve(_handle(e)::Ptr{Cvoid}, π::Ptr{Cdouble},
         Csize_t(length(π))::Csize_t, k::UInt32, Int32(negative_only)::Int32, tol::Cdouble,
@@ -257,7 +257,7 @@ function solve(e::PricingEngine, duals; max_paths::Integer = 1, negative_only::B
     return _with_result(handle -> _pricing_result(e, handle, start), :cr_pricing_result_free, out)
 end
 
-function _pricing_result(e::PricingEngine, handle::Ptr{Cvoid}, start::Float64,
+function _pricing_result(e::PricingEngine, handle::Ptr{Cvoid}, start::UInt64,
                          total::Union{Nothing,Float64} = nothing)
     network = e.network
     status = Ref{Int32}(0)
@@ -295,7 +295,7 @@ function _pricing_result(e::PricingEngine, handle::Ptr{Cvoid}, start::Float64,
     @cr cr_pricing_result_stats(handle::Ptr{Cvoid}, update::Ref{Cdouble}, solve_time::Ref{Cdouble},
         reconstruct::Ref{Cdouble}, labels::Ref{CSolveStats})::Int32
     statistics = PricingStatistics(e.algorithm, update[], solve_time[], reconstruct[],
-                                   something(total, time() - start), labels[])
+                                   something(total, (time_ns() - start) / 1e9), labels[])
     return PricingResult(columns, _status(status[]), best[], statistics)
 end
 
@@ -392,7 +392,7 @@ function solve_batch(b::BatchPricingEngine, duals; max_paths_per_engine::Integer
     k > 1 && any(e -> e.algorithm === :rcsp, engines) && throw(_multiple_paths_unsupported())
     vectors = _split_duals(b, duals)
     count === nothing && (count = min(length(engines), Sys.CPU_THREADS))
-    start = time()
+    start = time_ns()
     results = fill(Ptr{Cvoid}(C_NULL), length(engines))
     try
         GC.@preserve engines vectors begin
@@ -417,7 +417,7 @@ function solve_batch(b::BatchPricingEngine, duals; max_paths_per_engine::Integer
             throw(BatchPricingError("$(length(failed)) of $(length(engines)) pricing engines failed: $details",
                                     failed))
         end
-        elapsed = time() - start
+        elapsed = (time_ns() - start) / 1e9
         return [_pricing_result(engine, handle, start, elapsed) for (engine, handle) in zip(engines, results)]
     finally
         foreach(handle -> _free(:cr_pricing_result_free, handle), results)

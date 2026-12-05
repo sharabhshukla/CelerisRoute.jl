@@ -5,7 +5,7 @@
 const README = joinpath(dirname(@__DIR__), "README.md")
 
 @testset "README" begin
-    blocks = [m.captures[1] for m in eachmatch(r"^```julia\n(.*?)^```$"ms, read(README, String))]
+    blocks = [m.captures[1] for m in eachmatch(r"^```julia\n(.*?)^```$"ms, replace(read(README, String), "\r\n" => "\n"))]
     @test length(blocks) >= 2
     sandbox = Module(:README)
     Core.eval(sandbox, :(using CelerisRoute))

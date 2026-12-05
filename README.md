@@ -64,7 +64,7 @@ conversion to the 0-based native core happens at the boundary.
 
 ## Installation
 
-```julia
+```jl
 using Pkg
 Pkg.add(url = "https://github.com/sharabhshukla/CelerisRoute.jl")
 ```
