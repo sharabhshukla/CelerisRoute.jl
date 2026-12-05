@@ -96,10 +96,12 @@ Nothing left inside the two repositories; see the remaining steps below.
 
 ## Remaining steps outside this repository
 
-- **Push the C++ branch and tag a release.** `julia-capi` exists only locally
-  in `~/IdeaProjects/CelerisRoute`. After review, merge it and tag a release
-  (for example `v0.2.0`); then set `RELEASE_COMMIT` in `build_tarballs.jl` to
-  the tagged commit.
+- **Tag a release of the C++ branch.** `julia-capi` is pushed to
+  `sharabhshukla/CelerisRoute`. After review, merge it and tag a release
+  (for example `v0.2.0`); then set `RELEASE_COMMIT` in `build_tarballs.jl`
+  and `CORE_COMMIT` in `src/core_source.jl` to the tagged commit. Until then,
+  do not rebase or delete `julia-capi`: `deps/build.jl` checks out
+  `CORE_COMMIT`, which must stay reachable on GitHub.
 - **Yggdrasil PR.** Copy `deps/yggdrasil/C/CelerisRoute/build_tarballs.jl` to
   `C/CelerisRoute/build_tarballs.jl` in a fork of JuliaPackaging/Yggdrasil,
   remove the `CELERISROUTE_SOURCE` branch (Yggdrasil wants a `GitSource`
@@ -107,16 +109,26 @@ Nothing left inside the two repositories; see the remaining steps below.
   only `x86_64-linux-gnu-cxx11` was built.
 - **Depend on the JLL.** Once `CelerisRoute_jll` is registered, add it to
   `[deps]` with a `[compat]` pin on the matching version, and replace the
-  dynamic lookup in `_find_library` by `using CelerisRoute_jll`.
+  dynamic lookup in `_find_library` by `using CelerisRoute_jll`. Then delete
+  `deps/build.jl` (and `src/core_source.jl`), so installing no longer compiles.
 - **Register CelerisRoute.jl** in the General registry (JuliaRegistrator).
-- **CI needs the C++ branch on GitHub.** `CI.yml` checks out
-  `sharabhshukla/CelerisRoute` at `julia-capi`; push that branch (or change
-  `CELERISROUTE_REF` to the release tag) before the workflow can run. Once the
-  JLL exists, drop the build step and test against the JLL.
-- **Create the GitHub repository** `sharabhshukla/CelerisRoute.jl` and push
-  `main`; `docs/make.jl` deploys to its `gh-pages`.
+- **CI.** `CI.yml` checks out `sharabhshukla/CelerisRoute` at `julia-capi`
+  (or change `CELERISROUTE_REF` to the release tag). Once the JLL exists, drop
+  the build step and test against the JLL.
 
 ## Decisions
+
+- **Installing from the repository URL builds the core.** So that
+  `Pkg.add(url = ...)` works before the JLL exists, `deps/build.jl` (run by
+  Pkg on install) clones the C++ repository at `CORE_COMMIT` and builds the C
+  library in the package's scratch space,
+  `<depot>/scratchspaces/<uuid>/core-<commit>/lib`. `_find_library` looks
+  there third, after the preference and the JLL. Pkg runs build scripts in an
+  environment holding only the package's dependencies, so the script uses
+  `git` and `cmake` from `PATH`, not LibGit2. When the build fails with no
+  `BOOST_ROOT`, it retries once with Boost headers downloaded by the core's
+  `scripts/fetch_boost.py`. Tested with a clean depot on Linux; the retry path
+  and macOS/Windows are untested.
 
 - **Environment compiler.** The shell exports `CXX=icpx` (Intel oneAPI),
   whose default `-fp-model=fast` breaks one exactness test of the C++ core by

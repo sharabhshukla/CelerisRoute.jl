@@ -64,19 +64,25 @@ conversion to the 0-based native core happens at the boundary.
 
 ## Installation
 
-CelerisRoute.jl is not registered yet, and neither is its binary package
-`CelerisRoute_jll`. Until then, build the C library from a checkout of the C++
-repository (needs CMake, a C++20 compiler and the Boost headers):
-
-```bash
-git clone https://github.com/sharabhshukla/CelerisRoute
-git clone https://github.com/sharabhshukla/CelerisRoute.jl
-cd CelerisRoute.jl
-julia --project -e 'using Pkg; Pkg.instantiate()'
-julia deps/build_local.jl ../CelerisRoute      # builds, tests, writes LocalPreferences.toml
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/sharabhshukla/CelerisRoute.jl")
 ```
 
-`CelerisRoute.set_library_path!(path)` points the package at any other build.
+CelerisRoute.jl is not registered yet, and neither is its binary package
+`CelerisRoute_jll`. Until they are, installing the package also builds the
+native library: `deps/build.jl` fetches the pinned commit of the
+[C++ core](https://github.com/sharabhshukla/CelerisRoute) and compiles it,
+which takes a minute or two. It needs `git`, CMake and a C++20 compiler
+(GCC ≥ 10, Clang ≥ 14 or MSVC 2022) on `PATH`. The Boost headers come from the
+system (`apt install libboost-dev`, `brew install boost`, `dnf install
+boost-devel`) or `BOOST_ROOT`, and are downloaded when neither has them. If
+the build fails, fix what it reports and run `Pkg.build("CelerisRoute")`.
+
+To use a library you built yourself, build it from a checkout of the C++
+repository with `julia deps/build_local.jl /path/to/CelerisRoute`, or point
+the package at it with `CelerisRoute.set_library_path!(path)`. Either one sets
+the preference `libcelerisroute_path`, which comes first.
 
 ## Pricing with duals
 
@@ -199,7 +205,7 @@ src/                Julia package
 ext/                CelerisRouteColunaExt, the Coluna integration
 test/               test suite, including brute-force references and parity
 examples/           runnable scripts
-deps/               local build script and the BinaryBuilder recipe
+deps/               build on install, local build script, BinaryBuilder recipe
 benchmark/          Julia and Python timings on identical instances
 docs/               documentation (Documenter.jl)
 ```
