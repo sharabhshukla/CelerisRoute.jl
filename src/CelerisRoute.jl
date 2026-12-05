@@ -45,6 +45,7 @@ export tbb_available, tbb_version
 # `num_variables` of a VariableLink (use `length(link)`).
 
 include("errors.jl")
+include("core_source.jl")
 include("library.jl")
 include("handles.jl")
 include("states.jl")

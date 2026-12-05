@@ -10,10 +10,13 @@
 # CelerisRoute.jl project (or the project given with --project). Set CXX to
 # choose the compiler; compilers that default to fast floating-point math
 # (such as Intel's icpx) break the solvers' exactness and are rejected.
+#
+# Installing the package with Pkg does not need this script: deps/build.jl
+# fetches the pinned commit of the C++ repository and builds it.
 
-using Libdl, TOML
+using TOML
 
-const PACKAGE_UUID = "4b0d049b-e5c1-4714-a87a-8274559d33e2"
+include(joinpath(@__DIR__, "build_core.jl"))
 
 function main(args)
     positional = filter(a -> !startswith(a, "--"), args)
@@ -24,29 +27,7 @@ function main(args)
     project_arg = findfirst(a -> startswith(a, "--project="), args)
     project = project_arg === nothing ? dirname(@__DIR__) : abspath(split(args[project_arg], "=", limit = 2)[2])
 
-    compiler = get(ENV, "CXX", "")
-    if occursin(r"icpx|icx|icpc", basename(compiler))
-        @warn "CXX=$compiler defaults to fast floating-point math; building with g++ instead."
-        compiler = Sys.which("g++") === nothing ? "c++" : "g++"
-    end
-    env = copy(ENV)
-    isempty(compiler) || (env["CXX"] = compiler)
-
-    build = joinpath(checkout, "build", "julia-capi")
-    configure = `cmake -S $checkout -B $build -DCMAKE_BUILD_TYPE=Release
-                 -DCELERISROUTE_BUILD_PYTHON=OFF -DCELERISROUTE_BUILD_CAPI=ON
-                 -DCELERISROUTE_WITH_TBB=$(get(ENV, "CELERISROUTE_WITH_TBB", "AUTO"))`
-    run(setenv(configure, env))
-    run(setenv(`cmake --build $build --config Release --parallel`, env))
-    run(setenv(`ctest --test-dir $build --build-config Release --output-on-failure`, env))
-
-    name = "celerisroute_c"
-    candidates = [joinpath(build, "lib$name.$(Libdl.dlext)"),
-                  joinpath(build, "Release", "$name.$(Libdl.dlext)"),
-                  joinpath(build, "$name.$(Libdl.dlext)")]
-    library = findfirst(isfile, candidates)
-    library === nothing && error("built library not found in $build")
-    path = candidates[library]
+    path = build_core(checkout, joinpath(checkout, "build", "julia-capi"))
 
     # Written directly, so this script does not need the package loaded.
     preferences = joinpath(project, "LocalPreferences.toml")

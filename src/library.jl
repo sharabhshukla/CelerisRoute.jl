@@ -3,7 +3,9 @@
 # The library is found at load time, in this order:
 #   1. the preference `libcelerisroute_path` (set_library_path!, or
 #      deps/build_local.jl, which writes LocalPreferences.toml);
-#   2. `CelerisRoute_jll.libcelerisroute_c` when CelerisRoute_jll is installed.
+#   2. `CelerisRoute_jll.libcelerisroute_c` when CelerisRoute_jll is installed;
+#   3. the library deps/build.jl built from the pinned C++ commit when Pkg
+#      installed the package (src/core_source.jl).
 #
 # Every C function is called through a pointer looked up once in __init__.
 # Calls go through `@cr`, which also checks the returned status and turns a
@@ -155,10 +157,16 @@ function _find_library()
         jll = Base.require(JLL)
         return String(getproperty(jll, :libcelerisroute_c_path))
     end
+    for depot in DEPOT_PATH
+        path = core_built_library(depot)
+        isfile(path) && return path
+    end
     error("""
-        no native library found. CelerisRoute_jll is not installed and the
-        preference $PREFERENCE is not set. Build the library from a checkout of
-        https://github.com/sharabhshukla/CelerisRoute with
+        no native library found. The preference $PREFERENCE is not set,
+        CelerisRoute_jll is not installed, and no library was built by Pkg.
+        Build it with `import Pkg; Pkg.build("CelerisRoute")` (needs CMake and a
+        C++20 compiler; the log is in the package's deps/build.log), or from a
+        checkout of $CORE_REPOSITORY with
 
             julia deps/build_local.jl /path/to/CelerisRoute
 
@@ -176,8 +184,8 @@ function check_abi_version(found::Integer)
     error("""
         the native library $(libcelerisroute[]) has ABI version $found, but this
         version of CelerisRoute.jl needs ABI version $ABI_VERSION. Install the
-        matching CelerisRoute_jll, or rebuild the library from the matching
-        commit of the C++ repository (deps/build_local.jl).""")
+        matching CelerisRoute_jll, or rebuild the library with
+        `Pkg.build("CelerisRoute")` (deps/build.jl builds commit $(CORE_COMMIT[1:12])).""")
 end
 
 function _load_library()
