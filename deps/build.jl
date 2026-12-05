@@ -3,7 +3,7 @@
 # Until CelerisRoute_jll is registered, this fetches the pinned commit of the
 # C++ repository (src/core_source.jl) and builds its C library in the
 # package's scratch space, where the package finds it at load time. Needs
-# CMake and a C++20 compiler (GCC ≥ 10, Clang ≥ 14, MSVC 2022). The Boost
+# git, CMake and a C++20 compiler (GCC ≥ 10, Clang ≥ 14, MSVC 2022). The Boost
 # headers are taken from BOOST_ROOT or the system; when neither has them they
 # are downloaded (needs Python 3).
 #
@@ -12,8 +12,9 @@
 #   CELERISROUTE_REBUILD=1       rebuild even if the library is already there
 #   CELERISROUTE_WITH_TBB=OFF    build without oneTBB (default AUTO: use if found)
 #   CXX, BOOST_ROOT              compiler and Boost location, as for CMake
-
-using LibGit2
+#
+# Pkg runs this in an environment holding only the package's dependencies, so
+# it uses git and CMake from PATH rather than stdlibs such as LibGit2.
 
 include(joinpath(@__DIR__, "..", "src", "core_source.jl"))
 include(joinpath(@__DIR__, "build_core.jl"))
@@ -22,12 +23,9 @@ function fetch_core(source)
     if !isfile(joinpath(source, "cpp", "include", "celerisroute", "c_api.h"))
         rm(source; force = true, recursive = true)
         @info "Fetching $CORE_REPOSITORY at $(CORE_COMMIT[1:12])"
-        repository = LibGit2.clone(CORE_REPOSITORY, source)
-        try
-            LibGit2.checkout!(repository, CORE_COMMIT)
-        finally
-            close(repository)
-        end
+        Sys.which("git") === nothing && error("git is needed to fetch the C++ core and was not found on PATH.")
+        run(`git clone --quiet --filter=blob:none $CORE_REPOSITORY $source`)
+        run(`git -C $source -c advice.detachedHead=false checkout --quiet $CORE_COMMIT`)
     end
     return source
 end

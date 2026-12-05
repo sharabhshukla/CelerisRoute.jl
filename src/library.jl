@@ -164,8 +164,8 @@ function _find_library()
     error("""
         no native library found. The preference $PREFERENCE is not set,
         CelerisRoute_jll is not installed, and no library was built by Pkg.
-        Build it with `import Pkg; Pkg.build("CelerisRoute")` (needs CMake and a
-        C++20 compiler; the log is in the package's deps/build.log), or from a
+        Build it with `import Pkg; Pkg.build("CelerisRoute")` (needs git, CMake and
+        a C++20 compiler; Pkg prints where the build log is), or from a
         checkout of $CORE_REPOSITORY with
 
             julia deps/build_local.jl /path/to/CelerisRoute
